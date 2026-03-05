@@ -1,0 +1,87 @@
+// Se usa la version 3 de Protocol Buffers (el lenguaje para definir mensajes en gRPC)
+syntax = "proto3";
+
+// Nombre del paquete, agrupa todo lo del juego de gato
+package gato;
+
+// ============================================================
+// MENSAJES
+// Los mensajes son como "plantillas" que definen la estructura de los datos que se envian entre el cliente y el servidor.
+// Cada campo tiene un nombre, un tipo y un numero unico.
+// ============================================================
+
+// Mensaje vacio, se usa cuando no se necesita enviar ni recibir datos
+message Vacio {}
+
+// Mensaje que envia el cliente con su nombre al unirse
+message NombreRequest {
+    string nombre = 1;  // El nombre del jugador
+}
+
+// Mensaje que contiene el ID de un jugador
+message IdResponse {
+    int32 jugador_id = 1;  // Numero que identifica al jugador (1 o 2)
+}
+
+// Mensaje que envia el cliente cuando quiere hacer un movimiento
+message MoverRequest {
+    int32 jugador = 1;   // Quien hace el movimiento (1 o 2)
+    int32 posicion = 2;  // En que casilla quiere jugar (0 al 8)
+}
+
+// Mensaje que responde el servidor despues de un movimiento
+message MoverResponse {
+    bool exito = 1;  // true si el movimiento fue valido, false si no
+}
+
+// Mensaje con el estado actual del tablero
+message TableroResponse {
+    repeated int32 casillas = 1;  // Lista de 9 numeros (0=vacio, 1=X, 2=O)
+}
+
+// Mensaje de evento: el servidor lo usa para notificar cosas al cliente.
+// Aqui todo se manda como un solo tipo de mensaje con un campo "tipo" que dice que paso.
+message Evento {
+    // Los tipos de evento posibles
+    enum Tipo {
+        INICIO = 0;       // La partida acaba de empezar
+        MOVIMIENTO = 1;   // Alguien hizo un movimiento
+        FIN_PARTIDA = 2;  // La partida termino (alguien gano o hubo empate)
+        ESPERA = 3;       // Hay que esperar (al oponente, a que se conecte alguien, etc.)
+    }
+
+    Tipo tipo = 1;                 // Que tipo de evento es
+    int32 jugador_id = 2;          // ID del jugador al que va dirigido
+    int32 turno = 3;               // De quien es el turno actual
+    int32 posicion = 4;            // Posicion del ultimo movimiento realizado
+    int32 ganador = 5;             // Quien gano: 0=nadie aun, 1=jugador1, 2=jugador2, 3=empate
+    repeated int32 tablero = 6;    // El estado completo del tablero (9 casillas)
+    string mensaje = 7;            // Un mensaje de texto informativo
+}
+
+// Mensaje que envia el cliente para decir si quiere jugar otra vez
+message ReinicioRequest {
+    int32 jugador_id = 1;    // Quien responde
+    bool quiere_jugar = 2;   // true = si quiere jugar, false = no
+}
+
+// ============================================================
+// SERVICIO
+// Aqui se definen las funciones remotas (RPCs) que el cliente puede llamar en el servidor. Es como la "interfaz" del juego.
+// ============================================================
+service Gato {
+    // El cliente se une a la partida y recibe un "stream" que es un canal para que el servidor pueda notificar sobre eventos
+    rpc UnirsePartida(NombreRequest) returns (stream Evento);
+
+    // El cliente envia su movimiento y el servidor responde si fue valido
+    rpc Mover(MoverRequest) returns (MoverResponse);
+
+    // El cliente pide el tablero actual
+    rpc ObtenerTablero(Vacio) returns (TableroResponse);
+
+    // El cliente confirma si quiere jugar otra vez o no
+    rpc ConfirmarReinicio(ReinicioRequest) returns (Vacio);
+
+    // El cliente avisa que se va de la partida
+    rpc SalirJugador(IdResponse) returns (Vacio);
+}

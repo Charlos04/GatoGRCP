@@ -1,0 +1,8 @@
+# Configuracion para desplegar en Render
+# Este archivo le dice a Render como construir y correr el servidor
+services:
+  - type: web
+    name: gato-grpc-server
+    runtime: docker
+    plan: free
+    healthCheckPath: /
